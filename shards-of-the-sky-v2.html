@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>شظايا السماء</title>
+<meta name="claude:search" content="لعبة عالم مفتوح ثلاثية الأبعاد بقصة: مدينة وصحراء وجبال، سيارة ووحوش ومكالمات ومهارات. تلعب باللمس أو لوحة المفاتيح أو ذراع التحكم.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#111;--fg:#fff}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:sans-serif;touch-action:none;user-select:none}
+canvas{display:block}
+#hud{position:fixed;top:0;right:0;left:0;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;text-shadow:0 1px 3px #000;font-size:14px;pointer-events:none}
+#joy{position:fixed;left:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;background:#fff2;border:2px solid #fff6}
+#knob{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#fff9}
+#btns{position:fixed;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:10px;max-width:230px;direction:ltr}
+button{width:60px;height:60px;border-radius:50%;border:2px solid #fff8;background:#0007;color:var(--fg);font-size:13px}
+#box{position:fixed;left:5%;right:5%;top:28%;background:#000d;border-radius:14px;padding:16px;text-align:center;line-height:1.8}
+#box button{width:auto;height:auto;border-radius:10px;padding:8px 22px;margin:6px}
+[hidden]{display:none!important}
+#btns button{width:64px;height:64px;font-size:20px;border:3px solid #fff;box-shadow:0 4px 0 #0008;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#btns small{font-size:11px}
+#bA{background:#c0392b!important;width:82px!important;height:82px!important}
+#bS{background:#6c3fc4!important}
+#bC{background:#1f6fbf!important}
+#bJ{background:#27ae60!important}
+#bD{background:#d68910!important}
+#btns button:active{transform:translateY(4px) scale(.94);box-shadow:none}
+#box{top:18%;border:2px solid #ffd23f}#box button{background:#c98a12;font-size:17px;border:2px solid #ffe08a}h1{color:#ffd23f;margin:4px}
+#shop{position:fixed;left:0;right:0;bottom:0;background:#000d;padding:8px 8px calc(8px + env(safe-area-inset-bottom));text-align:center;font-size:14px}
+#list button,#bE{width:auto;height:auto;border-radius:10px;padding:8px 12px;margin:3px;font-size:14px}#bE{position:fixed;left:40%;bottom:130px;background:#c98a12;border:3px solid #fff;font-size:18px}
+</style></head><body>
+<div id="hud"></div><div id="box" hidden></div>
+<div id="shop" hidden><div id="talk"></div><div id="cash"></div><div id="list"></div></div><button id="bE" hidden>🛒 ادخل</button>
+<div id="joy"><div id="knob"></div></div>
+<div id="btns">
+  <button id="bD">⚡<small>تفادي</small></button>
+  <button id="bJ">🦘<small>قفز</small></button>
+  <button id="bC">🚗<small>سيارة</small></button>
+  <button id="bS">✨<small>مهارة</small></button>
+  <button id="bA">⚔️<small>ضربة</small></button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script>const M={}; /* KayKit models (base64) removed. Keep this line; paste the original const M back before running. */</script>
+<script>
+function main(G){
+const T=THREE,$=id=>document.getElementById(id);
+const R=new T.WebGLRenderer({antialias:false});R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.appendChild(R.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(60,1,.5,260);
+S.background=new T.Color(0x8ec5ee);S.fog=new T.Fog(0x8ec5ee,90,250);
+S.add(new T.HemisphereLight(0xffffff,0x998877,.9));const sun=new T.DirectionalLight(0xfff0d0,.6);sun.position.set(1,2,1);S.add(sun);
+function fit(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',fit);fit();
+const mat=c=>new T.MeshLambertMaterial({color:c});
+function mesh(g,c,x,y,z,p=S){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m}
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cone=(r,h,n=6)=>new T.ConeGeometry(r,h,n);
+function ground(c,w,d,x,z,y){mesh(new T.PlaneGeometry(w,d),c,x,y,z).rotation.x=-Math.PI/2}
+ground(0x6f9a55,600,600,0,0,0);ground(0x555a60,150,150,0,0,.02);ground(0xd9b46f,200,300,220,0,.04);ground(0x8d8a86,300,180,0,-200,.06);
+
+const solids=[];let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function inst(g,c,list,map){const M=mat(c);if(map)M.map=map;const m=new T.InstancedMesh(g,M,list.length),o=new T.Object3D();list.forEach((a,i)=>{o.position.set(a[0],a[1],a[2]);o.scale.set(a[3],a[4],a[5]);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.frustumCulled=false;S.add(m)}
+const houses=[[],[],[]];
+for(let x=-60;x<=60;x+=20)for(let z=-60;z<=60;z+=20){if(Math.abs(x)<45&&Math.abs(z)<45)continue;const h=5+rnd()*12;houses[(rnd()*3)|0].push([x,h/2,z,9,h,9]);solids.push([x,z,5.5])}
+const cv=document.createElement('canvas');cv.width=cv.height=128;const q=cv.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,128,128);
+for(let y=8;y<100;y+=30)for(let x=10;x<120;x+=30){q.fillStyle='#2f6f9f';q.fillRect(x,y,16,20);q.fillStyle='#bfe4ff';q.fillRect(x+2,y+2,5,16);q.fillStyle='#1d4e89';q.fillRect(x-2,y+20,20,4)}
+q.fillStyle='#6b4a2b';q.fillRect(52,100,24,28);const win=new T.CanvasTexture(cv);
+const size=o=>new T.Box3().setFromObject(o).getSize(new T.Vector3());
+houses.forEach((h,i)=>{let mm;G['b'+i].scene.updateMatrixWorld(true);G['b'+i].scene.traverse(o=>{if(o.isMesh)mm=o});const geo=mm.geometry.clone().applyMatrix4(mm.matrixWorld),k=9.5/size(G['b'+i].scene).x;
+const im=new T.InstancedMesh(geo,mm.material,h.length),o=new T.Object3D();h.forEach((a,j)=>{o.position.set(a[0],0,a[2]);o.scale.set(k,k*(.8+a[4]/20),k);o.rotation.y=(j%4)*Math.PI/2;o.updateMatrix();im.setMatrixAt(j,o.matrix)});im.frustumCulled=false;S.add(im)});
+const trees=[],dunes=[],peaks=[];
+for(let i=0;i<160;i++){const x=-240+rnd()*350,z=-90+rnd()*330;if(Math.abs(x)<80&&Math.abs(z)<80)continue;trees.push([x,3,z,1,1,1])}
+for(let i=0;i<30;i++)dunes.push([140+rnd()*140,0,-140+rnd()*280,1+rnd()*2,.5+rnd(),1+rnd()*2]);
+for(let i=0;i<40;i++){const x=-180+rnd()*360,z=-240-rnd()*50,s=1+rnd()*2;peaks.push([x,10*s,z,s,s,s])}
+inst(new T.CylinderGeometry(.35,.5,3,6),0x6b4a2b,trees.map(a=>[a[0],1.5,a[2],1,1,1]));inst(cone(2.6,4,7),0x2f6b3a,trees.map(a=>[a[0],4,a[2],1,1,1]));inst(cone(1.9,3.2,7),0x3f8a4a,trees.map(a=>[a[0],6,a[2],1,1,1]));inst(cone(7,3,8),0xcf9f58,dunes);inst(cone(14,20,5),0x77706a,peaks);
+
+const maqam=new T.Group();S.add(maqam);
+for(let i=0;i<3;i++){const g=new T.Group();g.rotation.y=i*Math.PI*2/3;maqam.add(g);const l=mesh(box(1.6,24,3),0xd8d2c4,0,11,4,g);l.rotation.x=-.3}
+mesh(new T.CylinderGeometry(2.5,1.5,5,8),0xb9b2a4,0,23,0,maqam);solids.push([0,0,6]);
+mesh(box(.3,9,.3),0xdddddd,10,4.5,8);mesh(box(2,2.4,.15),0x006233,11,7.8,8);mesh(box(2,2.4,.15),0xffffff,13,7.8,8);mesh(new T.TorusGeometry(.6,.15,6,14,4.6),0xd21034,12,7.8,8.15).rotation.z=.85;
+
+// --- 1. الشخصيات والأنيميشن والأسلحة والهالات ---
+function person(kind) {
+  const g = new T.Group();
+  const key = G[kind] ? kind : (kind === 'boss' && G.foe ? 'foe' : 'hero');
+  const src = G[key];
+  const m = T.SkeletonUtils.clone(src.scene);
+  m.scale.setScalar(kind === 'boss' ? 1.8 : 1.6);
+  g.add(m);
+
+  g.weapons = [];
+  m.traverse(o => {
+    if (/Offhand|Shield|2H_|Throwable|Mug|Crossbow|Sword|Axe|Staff|Wand/i.test(o.name)) {
+      g.weapons.push(o);
+      o.visible = (kind === 'boss');
+    }
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      o.material = o.material.clone();
+      if (kind === 'foe') o.material.color.set(0x6a4a8a);
+      if (kind === 'boss') o.material.color.set(0x9e1b32);
+    }
+  });
+
+  if (kind === 'hero' || kind === 'boss' || kind === 'foe') {
+    const auraColor = kind === 'hero' ? 0x44ffee : kind === 'boss' ? 0xff2244 : 0x8a2be2;
+    const aura = new T.Mesh(
+      new T.RingGeometry(kind === 'boss' ? 1.2 : 0.7, kind === 'boss' ? 1.6 : 0.95, 24),
+      new T.MeshBasicMaterial({ color: auraColor, side: T.DoubleSide, transparent: true, opacity: kind === 'hero' ? 0.35 : 0.55 })
+    );
+    aura.rotation.x = -Math.PI / 2;
+    aura.position.y = 0.08;
+    g.add(aura);
+    g.aura = aura;
+  }
+
+  g.mix = new T.AnimationMixer(m);
+  g.act = {};
+  (src.animations || []).forEach(a => {
+    if (/idle/i.test(a.name) && !g.act.idle) g.act.idle = g.mix.clipAction(a);
+    else if (/(run|walk)/i.test(a.name) && !g.act.run) g.act.run = g.mix.clipAction(a);
+    else if (/(atk|attack|slash|punch|hit|swing)/i.test(a.name) && !g.act.atk) g.act.atk = g.mix.clipAction(a);
+    else if (!g.act.idle) g.act.idle = g.mix.clipAction(a);
+  });
+
+  const startClip = g.act.idle || Object.values(g.act)[0];
+  g.cur = startClip ? startClip.play() : null;
+  g.bob = 0;
+  g.isHero = (kind === 'hero');
+  S.add(g);
+  return g;
+}
+
+function anim(g, v, d, hitT, jumpY = 0) {
+  if (!g || !g.mix) return;
+  const moving = Math.abs(v) > 0.05;
+  const wantKey = hitT > 0 ? 'atk' : moving ? 'run' : 'idle';
+  const n = g.act[wantKey] || g.act.run || g.act.idle;
+  if (n && n !== g.cur) {
+    n.reset().fadeIn(0.12).play();
+    if (g.cur) g.cur.fadeOut(0.12);
+    g.cur = n;
+  }
+  if (g.cur) {
+    g.cur.timeScale = wantKey === 'run' ? Math.max(0.75, Math.min(1.6, Math.abs(v) / 10)) : 1;
+  }
+  g.mix.update(d);
+
+  if (g.weapons && g.weapons.length && !g.boss) {
+    const show = hitT > 0;
+    for (let i = 0; i < g.weapons.length; i++) g.weapons[i].visible = show;
+  }
+
+  g.bob += d * (moving ? 12 : 2.5);
+  const body = g.children[0];
+  if (body) {
+    body.position.y = jumpY + (moving && jumpY <= 0.01 ? Math.abs(Math.sin(g.bob)) * 0.09 : 0);
+    body.rotation.x = hitT > 0 ? 0.28 : (moving ? 0.09 : 0);
+  }
+  if (g.aura) {
+    g.aura.rotation.z += d * 1.8;
+    const s = 1 + Math.sin(g.bob * 0.5) * 0.06;
+    g.aura.scale.set(s, s, 1);
+  }
+}
+
+let ac,eng,engG,beat=0;
+function audio(){if(ac)return ac.resume();const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();eng=ac.createOscillator();eng.type='sawtooth';engG=ac.createGain();engG.gain.value=0;const f=ac.createBiquadFilter();f.frequency.value=350;eng.connect(f).connect(engG).connect(ac.destination);eng.start()}
+addEventListener('pointerdown',audio,true);addEventListener('keydown',audio,true);
+function tone(f,len,vol=.15,type='sine',to=f,at=0){if(!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),n=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);n.gain.setValueAtTime(.001,t);n.gain.exponentialRampToValueAtTime(vol,t+.02);n.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(n).connect(ac.destination);o.start(t);o.stop(t+len)}
+function noise(len,freq,vol){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*len|0,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const o=ac.createBufferSource(),f=ac.createBiquadFilter(),n=ac.createGain();o.buffer=b;f.type='bandpass';f.frequency.value=freq;n.gain.value=vol;o.connect(f).connect(n).connect(ac.destination);o.start()}
+const ring=()=>[0,.18,.36,.9,1.08,1.26].forEach(t=>tone(1320,.14,.12,'sine',1320,t));
+const chime=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.5,.12,'triangle',f,i*.1));
+const hero=person('hero');hero.position.set(0,0,18);
+function mkcar(k,x,z,r=0){const g=new T.Group(),c=G[k].scene.clone(true);c.scale.setScalar(8/new T.Box3().setFromObject(c).getSize(new T.Vector3()).z);g.add(c);g.position.set(x,0,z);g.rotation.y=r;S.add(g);return g}
+const cars=[mkcar('car',10,24),mkcar('taxi',-12,20,1.6),mkcar('police',18,-16),mkcar('wagon',-18,-14,.8),mkcar('hatch',130,10,3)];let car=cars[0];
+const traffic=[['taxi',-30,1],['hatch',30,-1],['police',50,1]].map(([k,x,dir],i)=>{const g=mkcar(k,x,i*30-40,dir>0?0:Math.PI);g.dir=dir;return g});
+const beacon=mesh(new T.OctahedronGeometry(1.5),0x44ffee,30,80,30);beacon.visible=false;
+const crack=new T.Group();[[-12,0,.9],[0,-3,-.7],[11,1,.8],[22,-2,-.9]].forEach(a=>{const m=mesh(box(16,1.2,.3),0x8a2be2,a[0],75+a[1],-60,crack);m.material=new T.MeshBasicMaterial({color:0xb44cff,fog:false});m.rotation.z=a[2]});S.add(crack);crack.visible=false;
+const relics=[[170,40],[230,-60],[200,110]].map(p=>{const m=mesh(new T.OctahedronGeometry(1),0xffd23f,p[0],1.5,p[1]);m.visible=false;return m});
+
+const pos=(n,f)=>{const a=[];while(a.length<n){const x=-240+rnd()*350,z=-100+rnd()*340;if(Math.abs(x)>80||Math.abs(z)>80)a.push(f(x,z,.7+rnd()*.8))}return a};
+const oak=pos(90,(x,z,k)=>[x,z,k]);
+inst(new T.CylinderGeometry(.3,.45,3,6),0x7a5230,oak.map(([x,z,k])=>[x,1.5*k,z,k,k,k]));
+inst(new T.DodecahedronGeometry(2.2),0x5da53c,oak.map(([x,z,k])=>[x,4*k,z,k,k,k]));
+const palm=[];for(let i=0;i<40;i++)palm.push(i<14?[(i%2?1:-1)*78,-70+i*10]:[135+rnd()*130,-130+rnd()*260]);
+inst(new T.CylinderGeometry(.25,.45,7,6),0x9b7a4a,palm.map(([x,z])=>[x,3.5,z,1,1,1]));
+[[1,.12,.28],[.28,.12,1]].forEach(k=>inst(new T.IcosahedronGeometry(3.4),0x2e8b45,palm.map(([x,z])=>[x,7.2,z,...k])));
+inst(new T.ConeGeometry(.18,1,3),0x7fc24a,pos(3500,(x,z,k)=>[x,.4*k,z,1,k,1]));
+inst(new T.DodecahedronGeometry(1),0x3f7d34,pos(150,(x,z,k)=>[x,.6*k,z,k,k*.8,k]));
+[0xff5a7a,0xffd23f,0xffffff].forEach(c=>inst(new T.SphereGeometry(.22,6,4),c,pos(120,(x,z)=>[x,.5,z,1,1,1])));
+const npcs=[['mage',-8,8,'العجوز: سمعت صوت ولد يبكي من الشق...'],['rogue',8,-10,'سارة: الشيخ مراد كان يزور المقام كل ليلة.'],['mage',20,38,'تاجر: السيارات مفتوحة، خذ واحدة!'],['rogue',-22,-40,'طفل: الظلال تخاف من الضوء!'],['hero',70,6,'حارس: الصحراء شرقا، خذ معك ماءك.']].map(([k,x,z,line])=>{const n=person(k);n.position.set(x,0,z);Object.assign(n,{home:x,homeZ:z,line,t:rnd()*6,wait:0});return n});
+const shops=[['البقالة',-19,2,0x1f8a5b],['الصيدلية',19,2,0x1f6fbf],['السوق',-20,38,0xc0562b]].map(([name,x,z,c])=>{
+mesh(box(10,7,8),0xf5ead2,x,3.5,z);mesh(box(11,.8,9),c,x,7.4,z);mesh(box(10,.3,2.4),c,x,4.6,z+5);mesh(box(2.6,4,.2),0x5a3a22,x,2,z+4.1);[-3.2,3.2].forEach(a=>mesh(box(2.4,2,.2),0x8fd3ff,x+a,2.4,z+4.1));
+const v=document.createElement('canvas');v.width=256;v.height=64;const q=v.getContext('2d');q.fillStyle='#222';q.fillRect(0,0,256,64);q.fillStyle='#ffd23f';q.font='bold 40px sans-serif';q.textAlign='center';q.fillText(name,128,46);
+const sg=new T.Mesh(new T.PlaneGeometry(7,1.75),new T.MeshBasicMaterial({map:new T.CanvasTexture(v)}));sg.position.set(x,6,z+4.15);S.add(sg);solids.push([x,z,5]);return{name,x,z:z+7}});
+const IN=600;ground(0xb98a5a,30,24,0,IN,.1);mesh(box(30,14,1),0xf0d9a8,0,7,IN-10);mesh(box(9,2.4,2),0x7a4a22,3,1.2,IN-2);
+for(let j=0;j<3;j++){mesh(box(22,.4,1.4),0x7a4a22,0,3+j*2.6,IN-9);for(let i=0;i<14;i++)mesh(box(.8,1.4,.8),[0x2e9bd6,0xd9a441,0xc0392b,0x3f9b4a][(i+j)%4],-10+i*1.5,4+j*2.6,IN-9)}
+const seller=person('mage');seller.position.set(3,0,IN-5);
+const say2=(who,t,pitch)=>{$('talk').innerHTML='<b>'+who+':</b> '+t;try{const u=new SpeechSynthesisUtterance(t);u.lang='ar';u.pitch=pitch;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+const GOODS=[['💧','الماء',20,15],['🍞','الخبز',15,12],['🧃','العصير',30,20],['💊','الدواء',60,100]],RES={wood:['🪵','الحطب',12],stone:['🪨','الحجر',8],herb:['🌿','الأعشاب',18]};
+const wallet=()=>{if(st.coins==null)st.coins=100;if(!st.bag)st.bag={wood:0,stone:0,herb:0}};
+let shop=null,back,busy=false,near=null;
+function menu(){const L=$('list');L.innerHTML='';$('cash').textContent='💰 '+st.coins+' دج';const add=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;L.appendChild(b)};
+GOODS.forEach(([ic,n,price,heal])=>add(ic+' '+n+' '+price,()=>{if(busy)return;busy=true;say2('أنا','خصني '+n,1.2);setTimeout(()=>{if(!shop)return;if(st.coins<price)say2('التاجر','سمحلي خويا، دراهمك ما يكفوش',.7);else{st.coins-=price;hp=Math.min(100,hp+heal);save();chime();say2('التاجر','هاك '+n+'، جاتك بسومة '+price+' دينار. بالصحة',.7)}busy=false;menu()},1800)}));
+Object.entries(RES).forEach(([k,[ic,n,price]])=>add('بيع '+ic+' ×'+st.bag[k],()=>{const q=st.bag[k];if(!q)return say2('التاجر','ما عندكش '+n+' باش تبيع',.7);st.coins+=q*price;st.bag[k]=0;save();chime();say2('التاجر','شريت منك '+n+'، هاك '+q*price+' دينار',.7);menu()}));
+add('🚪 خروج',()=>{say2('التاجر','بالسلامة، ارجع عندنا',.7);shop=null;busy=false;hero.position.copy(back);paused=false;$('shop').hidden=true;$('joy').hidden=$('btns').hidden=false})}
+function enter(){if(paused||drive||!near)return;wallet();shop=near;paused=true;jx=jy=0;back=hero.position.clone();hero.position.set(-3,0,IN-1);hero.rotation.y=2;seller.rotation.y=-.9;$('shop').hidden=false;$('joy').hidden=$('btns').hidden=$('bE').hidden=true;menu();say2('التاجر','مرحبا بيك في '+shop.name+'، وش خصك ليوم؟',.7)}
+$('bE').onpointerdown=enter;addEventListener('keydown',e=>{if(e.code=='KeyR')enter()});
+const items=[];for(let i=0;i<45;i++){const k=Object.keys(RES)[i%3],a=rnd()*6.28,r=i<12?14+rnd()*20:80+rnd()*60;const m=k=='wood'?mesh(new T.CylinderGeometry(.35,.35,1.8,6),0x8a5a2b,0,.5,0):mesh(k=='stone'?new T.DodecahedronGeometry(.7):cone(.6,1.4,5),k=='stone'?0x9a9a9a:0x1fbf5f,0,.7,0);if(k=='wood')m.rotation.z=1.57;m.position.x=Math.cos(a)*r;m.position.z=Math.sin(a)*r;m.k=k;items.push(m)}
+
+// --- 2. تحسين شكل الحيوانات وحركتها ---
+function animal(type, x, z) {
+  const g = new T.Group();
+  const ball = (col, sx, sy, sz, px, py, pz) => {
+    const m = mesh(new T.SphereGeometry(0.5, 10, 8), col, px, py, pz, g);
+    m.scale.set(sx, sy, sz);
+    return m;
+  };
+
+  let legLen = 0.7, bodyCol = 0xffffff, headCol = 0xffffff, legCol = 0x333333;
+  if (type === 'sheep') {
+    legLen = 0.75; bodyCol = 0xf5f5ef; headCol = 0x2b2b2b; legCol = 0x2b2b2b;
+    ball(bodyCol, 1.5, 1.2, 2.0, 0, legLen + 0.6, 0);
+    ball(bodyCol, 1.1, 1.0, 1.2, 0.35, legLen + 0.75, 0.2);
+    ball(bodyCol, 1.1, 1.0, 1.2, -0.35, legLen + 0.75, -0.15);
+    ball(bodyCol, 1.0, 0.9, 1.0, 0, legLen + 0.85, -0.4);
+    ball(headCol, 0.62, 0.58, 0.9, 0, legLen + 0.85, 1.15);
+    [-1, 1].forEach(i => {
+      const ear = ball(headCol, 0.16, 0.35, 0.22, i * 0.38, legLen + 0.85, 1.1);
+      ear.rotation.z = i * 0.5;
+    });
+    g.tail = ball(bodyCol, 0.35, 0.35, 0.45, 0, legLen + 0.65, -1.05);
+    g.legs = [[-0.4, 0.55], [0.4, 0.55], [-0.4, -0.55], [0.4, -0.55]];
+  } else if (type === 'dog') {
+    legLen = 0.7; bodyCol = 0xa86b32; headCol = 0x8f5624; legCol = 0x6e3f18;
+    ball(bodyCol, 0.85, 0.75, 1.65, 0, legLen + 0.35, 0);
+    ball(headCol, 0.65, 0.62, 0.75, 0, legLen + 0.75, 0.85);
+    ball(0x222222, 0.18, 0.14, 0.2, 0, legLen + 0.7, 1.32);
+    [-1, 1].forEach(i => {
+      const ear = mesh(cone(0.14, 0.42, 4), legCol, i * 0.24, legLen + 1.1, 0.75, g);
+      ear.rotation.z = -i * 0.2;
+    });
+    const tail = new T.Group();
+    tail.position.set(0, legLen + 0.5, -0.78);
+    mesh(box(0.14, 0.14, 0.75), headCol, 0, 0.15, -0.35, tail).rotation.x = 0.5;
+    g.add(tail); g.tail = tail;
+    g.legs = [[-0.28, 0.55], [0.28, 0.55], [-0.28, -0.55], [0.28, -0.55]];
+  } else if (type === 'camel') {
+    legLen = 2.0; bodyCol = 0xd1a263; headCol = 0xc29150; legCol = 0xb07e3d;
+    ball(bodyCol, 1.35, 1.3, 2.7, 0, legLen + 0.7, 0);
+    ball(headCol, 0.85, 1.05, 1.25, 0, legLen + 1.55, -0.1);
+    const neck = mesh(box(0.46, 1.9, 0.52), bodyCol, 0, legLen + 1.55, 1.25, g);
+    neck.rotation.x = 0.42;
+    ball(headCol, 0.55, 0.52, 1.05, 0, legLen + 2.55, 1.75);
+    [-1, 1].forEach(i => ball(headCol, 0.16, 0.22, 0.16, i * 0.24, legLen + 2.85, 1.5));
+    g.tail = mesh(box(0.12, 0.9, 0.12), legCol, 0, legLen + 0.4, -1.35, g);
+    g.legs = [[-0.45, 0.85], [0.45, 0.85], [-0.45, -0.85], [0.45, -0.85]];
+  } else {
+    legLen = 0.35; bodyCol = 0xffffff; headCol = 0xffffff; legCol = 0xffa500;
+    ball(bodyCol, 0.68, 0.65, 0.85, 0, legLen + 0.35, 0);
+    ball(headCol, 0.42, 0.42, 0.45, 0, legLen + 0.75, 0.35);
+    mesh(box(0.08, 0.22, 0.28), 0xe02424, 0, legLen + 1.02, 0.35, g);
+    mesh(cone(0.09, 0.28, 4), 0xffaa00, 0, legLen + 0.73, 0.68, g).rotation.x = 1.57;
+    [-1, 1].forEach(i => ball(0xf0f0f0, 0.18, 0.35, 0.55, i * 0.38, legLen + 0.4, 0));
+    g.tail = mesh(cone(0.18, 0.4, 4), 0xeeeeee, 0, legLen + 0.55, -0.5, g);
+    g.tail.rotation.x = -0.8;
+    g.legs = [[-0.18, 0.05], [0.18, 0.05]];
+  }
+
+  g.legs = g.legs.map(([a, b]) => {
+    const j = new T.Group();
+    j.position.set(a, legLen + 0.15, b);
+    g.add(j);
+    mesh(box(type === 'chicken' ? 0.09 : 0.2, legLen + 0.15, type === 'chicken' ? 0.09 : 0.2), legCol, 0, -(legLen + 0.15) / 2, 0, j);
+    return j;
+  });
+
+  S.add(g);
+  return Object.assign(g, { hx: x, hz: z, t: rnd() * 6, kind: type });
+}
+
+const zoo=[['dog',6,30],['chicken',-9,28],['chicken',-12,31],['chicken',-7,33],['sheep',-55,100],['sheep',-48,106],['sheep',40,115],['camel',150,30],['camel',175,-20],['dog',-35,-10]].map(a=>animal(...a));
+const SK={'البرق':0xffee33,'النور':0xffffff,'النار':0xff6622,'الظل':0x7733aa};
+let st={ch:0,skill:'',kills:0},hp=100,cd=0,atk=0,drive=false,yaw=Math.PI,paused=true,mons=[],fx=[],msg='',msgT=0;
+let jumpY=0,jumpV=0,dashT=0;
+try{Object.assign(st,JSON.parse(localStorage.sky||'{}'))}catch(e){}
+const save=()=>{try{localStorage.sky=JSON.stringify(st)}catch(e){}};
+const say=t=>{msg=t;msgT=4};
+function dialog(text,opts){paused=true;const b=$('box');b.hidden=false;b.innerHTML='<div>'+text+'</div>';opts.forEach(([l,f])=>{const x=document.createElement('button');x.textContent=l;x.onclick=()=>{b.hidden=true;paused=false;f&&f()};b.appendChild(x)})}
+function spawn(n,x,z,boss){for(let i=0;i<n;i++){const m=person(boss?'boss':'foe');if(boss)m.scale.setScalar(2.4);const a=i/n*6.28;m.position.set(x+Math.cos(a)*(boss?0:12),0,z+Math.sin(a)*(boss?0:12));m.hp=boss?(st.ch==6?30:20):2;m.boss=boss;mons.push(m)}}
+const goals=['رد على الهاتف','اذهب إلى الضوء الساقط من السماء','اقض على 5 ظلال في المدينة','اجمع 3 آثار في الصحراء (شرقا)','اهزم حارس الجبل (شمالا)','ارجع إلى مقام الشهيد','اهزم الشيخ الظلي','المدينة آمنة. تجول كما تشاء'];
+function chapter(n){st.ch=n;save();mons.forEach(m=>S.remove(m));mons=[];crack.visible=n>0&&n<7;beacon.visible=n==1;if(n==1)beacon.position.y=80;relics.forEach(r=>r.visible=n==3);
+if(n==2){st.kills=0;spawn(5,0,45)}if(n==4)spawn(1,0,-170,true);if(n==6)spawn(1,0,30,true)}
+function story(){const c=st.ch;
+if(c==0)ring(),dialog('📞 الشيخ مراد يتصل بك',[['قبول',()=>dialog('«يا وليدي... السماء تشققت. سقط ضوء قبل أن تصله الظلال. ولا تثق بأي صوت تسمعه من الشق.»',[['هيا',()=>chapter(1)]])],['رفض',()=>{say('الهاتف يرن من جديد...');setTimeout(story,4000)}]]);
+else chapter(c)}
+function next(t){chime();dialog(t,[['متابعة',()=>chapter(st.ch+1)]])}
+dialog('<h1>شظايا السماء</h1>سماء العاصمة انشقت... ومن يتصل بك يخفي سرا.<br>',[['▶ ابدأ اللعب',()=>{audio();story()}],['↺ قصة جديدة',()=>{audio();st={ch:0,skill:'',kills:0};story()}]]);
+
+// --- 3. الهجوم والمهارات بتأثيرات خاصة ---
+function skillFX(p, r, c, skillName) {
+  const wave = mesh(new T.TorusGeometry(1, skillName === 'النار' ? 0.22 : 0.14, 6, 28), c, p.x, 1, p.z);
+  wave.rotation.x = 1.57;
+  fx.push({ m: wave, t: 0, r });
+
+  if (skillName === 'البرق') {
+    for (let i = 0; i < 4; i++) {
+      const bolt = mesh(box(0.25, 16, 0.25), 0xffee33, p.x + (Math.random() - 0.5) * r, 8, p.z + (Math.random() - 0.5) * r);
+      fx.push({ m: bolt, t: 0, r: 0.5 });
+    }
+  } else if (skillName === 'النور') {
+    const dome = mesh(new T.SphereGeometry(1, 14, 10), 0xffffff, p.x, 1, p.z);
+    dome.material = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 });
+    fx.push({ m: dome, t: 0, r: r * 0.8 });
+  } else if (skillName === 'النار') {
+    const ring2 = mesh(new T.TorusGeometry(0.6, 0.2, 6, 20), 0xff2200, p.x, 0.6, p.z);
+    ring2.rotation.x = 1.57;
+    fx.push({ m: ring2, t: 0, r: r * 1.15 });
+  } else if (skillName === 'الظل') {
+    const vortex = mesh(new T.RingGeometry(0.8, 1.5, 24), 0x7733aa, p.x, 0.5, p.z);
+    vortex.rotation.x = -1.57;
+    fx.push({ m: vortex, t: 0, r: r * 0.9 });
+  }
+}
+
+function hit(r, dmg, c) {
+  const p = hero.position;
+  if (r > 6) { tone(200, 0.6, 0.2, 'sawtooth', 900); noise(0.6, 900, 0.6); }
+  else noise(0.18, 1800, 0.7);
+
+  skillFX(p, r, c, r > 6 ? st.skill : '');
+
+  mons.slice().forEach(m => {
+    if (m.position.distanceTo(p) < r + (m.boss ? 3 : 0)) {
+      m.hp -= dmg;
+      tone(160, 0.15, 0.25, 'square', 60);
+      if (m.children[0]) {
+        m.children[0].position.x = 0.25;
+        setTimeout(() => { if (m.children[0]) m.children[0].position.x = 0; }, 90);
+      }
+      if (m.hp <= 0) {
+        S.remove(m);
+        mons.splice(mons.indexOf(m), 1);
+        if (st.ch == 2) {
+          st.kills++; save();
+          if (st.kills >= 5) next('الشظية الأولى لك! صوت من الشق يهمس: «أبي... لا تدعهم يغلقونه.» والشيخ يقطع المكالمة فجأة.');
+        }
+        if (m.boss) next(st.ch == 4
+          ? 'الحارس يسقط ويزول قناعه: شاب يشبه الشيخ! قال: «أبي هو من شق السماء.» خذ الشظية وعد إلى المقام.'
+          : 'ينهار الشيخ: «أردت فقط أن أسترجع ابني.» تضع الشظايا الثلاث... ويلتئم الشق. عاد الأزرق، وعاد الابن إلى أبيه.');
+      }
+    }
+  });
+}
+
+const attack=()=>{if(!paused&&!drive&&atk<=0){atk=.4;hit(5,1,0xffffff)}};
+const skill=()=>{if(paused||drive)return;if(!st.skill)return say('لا تملك مهارة بعد');if(cd>0)return;cd=5;hit(14,4,SK[st.skill])};
+const jump=()=>{if(!paused&&!drive&&jumpY<=0.01){jumpV=9;tone(260,0.15,0.12,'sine',520)}};
+const dash=()=>{if(!paused&&!drive&&dashT<=0){dashT=0.22;noise(0.15,1200,0.35)}};
+const ride=()=>{if(paused)return;if(drive){drive=false;hero.visible=true;hero.position.x+=5}else if(car=cars.reduce((a,b)=>hero.position.distanceTo(b.position)<hero.position.distanceTo(a.position)?b:a),hero.position.distanceTo(car.position)<9){drive=true;hero.visible=false;yaw=car.rotation.y}else say('اقترب من السيارة')};
+$('bA').onpointerdown=attack;$('bS').onpointerdown=skill;$('bC').onpointerdown=ride;$('bJ').onpointerdown=jump;$('bD').onpointerdown=dash;
+const key={};
+addEventListener('keydown',e=>{
+  key[e.code]=1;
+  if(e.code=='Space')attack();
+  if(e.code=='KeyE')skill();
+  if(e.code=='KeyF')ride();
+  if(e.code==='KeyJ')jump();
+  if(e.code==='KeyK')dash();
+});
+addEventListener('keyup',e=>key[e.code]=0);
+let jx=0,jy=0,jid=null;const joy=$('joy');
+const jm=e=>{if(e.pointerId!==jid)return;const r=joy.getBoundingClientRect();jx=Math.max(-1,Math.min(1,(e.clientX-r.left-55)/45));jy=Math.max(-1,Math.min(1,(e.clientY-r.top-55)/45));$('knob').style.transform=`translate(${jx*35}px,${jy*35}px)`};
+joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);jm(e)};joy.onpointermove=jm;
+joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;$('knob').style.transform=''};
+let pad=[];
+function input(){let x=jx+(key.ArrowRight||0)-(key.ArrowLeft||0),y=jy+(key.ArrowDown||0)-(key.ArrowUp||0);const g=navigator.getGamepads&&[...navigator.getGamepads()].find(a=>a);
+if(g){if(Math.abs(g.axes[0])>.2)x+=g.axes[0];if(Math.abs(g.axes[1])>.2)y+=g.axes[1];[attack,ride,skill,jump,dash].forEach((f,i)=>{const d=g.buttons[i]&&g.buttons[i].pressed;if(d&&!pad[i])f();pad[i]=d})}
+return[Math.max(-1,Math.min(1,x)),Math.max(-1,Math.min(1,y))]}
+
+let last=0,walk=0;const look=new T.Vector3(),want=new T.Vector3();
+R.setAnimationLoop(t=>{const d=Math.min((t-last)/1000,.05);last=t;const[x,y]=input(),o=drive?car:hero,p=o.position;
+if(!paused){cd-=d;atk-=d;msgT-=d;
+if(dashT>0)dashT-=d;
+if(jumpY>0||jumpV!==0){jumpY+=jumpV*d;jumpV-=24*d;if(jumpY<=0){jumpY=0;jumpV=0}}
+const speedBoost=(!drive&&dashT>0)?2.4:1;
+yaw-=x*2.2*d*(drive&&y>0?-1:1);const v=-y*(drive?32:11*speedBoost);const nx=p.x+Math.sin(yaw)*v*d,nz=p.z+Math.cos(yaw)*v*d,rad=drive?2.8:.6;
+if(!solids.some(s=>Math.abs(nx-s[0])<s[2]+rad&&Math.abs(nz-s[1])<s[2]+rad)){p.x=Math.max(-280,Math.min(310,nx));p.z=Math.max(-270,Math.min(270,nz))}
+o.rotation.y=yaw;if(drive)hero.position.copy(car.position);else{anim(hero,v,d,atk,jumpY);if(v&&jumpY<=0.01&&(walk-=d)<0){walk=.3;noise(.08,500,.35)}}
+mons.forEach(m=>{const h=hero.position,dist=m.position.distanceTo(h);if(dist<40&&dist>(m.boss?3:1.5)){want.subVectors(h,m.position).normalize();m.position.addScaledVector(want,(m.boss?5:4)*d);m.rotation.y=Math.atan2(want.x,want.z);anim(m,4,d,0)}else{const near=dist<=(m.boss?3:1.5);anim(m,0,d,near?1:0);if(near&&!drive)hp-=(m.boss?18:7)*d}});
+if(hp<=0){hp=100;drive=false;hero.visible=true;hero.position.set(0,0,18);chapter(st.ch);say('سقطت... حاول من جديد')}else if(!mons.some(m=>m.position.distanceTo(hero.position)<20))hp=Math.min(100,hp+4*d);
+if(st.ch==1){beacon.position.y=Math.max(2,beacon.position.y-30*d);if(hero.position.distanceTo(beacon.position)<5){const k=Object.keys(SK);st.skill=k[Math.random()*k.length|0];next('لمست الضوء، فاستيقظت فيك مهارة '+st.skill+'! لكن الظلال نزلت إلى المدينة.')}}
+if(st.ch==3){relics.forEach(r=>{if(r.visible&&hero.position.distanceTo(r.position)<4){r.visible=false;chime(),say('وجدت أثرا')}});if(relics.every(r=>!r.visible))next('الآثار الثلاثة صارت الشظية الثانية. حارس الجبل يملك الثالثة.')}
+if(st.ch==5&&Math.hypot(hero.position.x,hero.position.z)<13)next('الشيخ ينتظرك عند المقام: «سامحني، لن أسمح لك بإغلاقه.» يتحول إلى ظل عملاق!');
+fx.slice().forEach(f=>{f.t+=d*3;f.m.scale.setScalar(1+f.t*f.r);if(f.t>1){S.remove(f.m);f.m.geometry.dispose();f.m.material.dispose();fx.splice(fx.indexOf(f),1)}})}
+if(engG){engG.gain.value=drive&&!paused?.07:0;eng.frequency.value=55+(drive?Math.abs(y)*90:0)}
+if(!paused&&(beat-=d)<0){beat=3.2;(crack.visible?[110,131,165]:[220,277,330]).forEach(f=>tone(f,3,.035,'triangle'))}
+if(!paused){traffic.forEach(c=>{if(c.position.distanceTo(hero.position)>6){c.position.z+=c.dir*10*d;if(Math.abs(c.position.z)>75)c.position.z=-c.dir*75}});
+npcs.forEach(n=>{n.t+=d*.4;n.wait-=d;const h=hero.position,near=n.position.distanceTo(h)<4;if(near){n.rotation.y=Math.atan2(h.x-n.position.x,h.z-n.position.z);if(n.wait<0&&!drive){say(n.line);n.wait=8}}else{n.position.set(n.home+Math.sin(n.t)*5,n.position.y,n.homeZ);n.rotation.y=Math.cos(n.t)>0?Math.PI/2:-Math.PI/2}anim(n,near?0:2,d,0)})}
+zoo.forEach(a=>{a.t+=d*(a.kind==='chicken'?0.55:0.35);const R2=a.legs&&6;a.position.set(a.hx+Math.cos(a.t)*R2,a.kind==='chicken'?Math.abs(Math.sin(a.t*16))*0.08:0,a.hz+Math.sin(a.t)*R2);a.rotation.y=-a.t;a.legs.forEach((l,i)=>l.rotation.x=Math.sin(a.t*14+(i==1||i==2?3.14:0))*.45);if(a.tail)a.tail.rotation.y=Math.sin(a.t*20)*(a.kind==='dog'?0.6:0.25)});
+if(shop){anim(hero,0,d,0);anim(seller,0,d,0)}else if(!paused){near=drive?null:shops.find(q=>Math.hypot(hero.position.x-q.x,hero.position.z-q.z)<7);$('bE').hidden=!near;
+items.forEach(m=>{if(m.visible&&!drive&&m.position.distanceTo(hero.position)<2.8){wallet();m.visible=false;st.bag[m.k]++;save();chime();say('التقطت '+RES[m.k][1])}})}
+beacon.rotation.y+=d*2;relics.forEach(r=>r.rotation.y+=d*2);
+let k=drive?19:13;while(k>2&&solids.some(q=>Math.abs(p.x-Math.sin(yaw)*k-q[0])<q[2]+1&&Math.abs(p.z-Math.cos(yaw)*k-q[1])<q[2]+1))k--;C.position.lerp(want.set(p.x-Math.sin(yaw)*k,8,p.z-Math.cos(yaw)*k),Math.min(1,d*5));C.lookAt(look.set(p.x,2.5,p.z));
+let tg=st.ch==1?beacon.position:st.ch==3?(relics.find(r=>r.visible)||{}).position:st.ch==4?{x:0,z:-170}:st.ch==5?{x:0,z:0}:null;
+$('hud').textContent='❤ '+Math.ceil(hp)+' | '+goals[st.ch]+(st.ch==2?' ('+st.kills+'/5)':'')+(tg?' | '+Math.round(Math.hypot(tg.x-p.x,tg.z-p.z))+'م':'')+(st.skill?' | '+st.skill+(cd>0?' '+Math.ceil(cd):''):'')+(msgT>0?' — '+msg:'');
+if(shop){C.position.set(0,6.5,IN+12);C.lookAt(0,.8,IN-3);$('hud').textContent=''}
+R.render(S,C)});
+}
+const G={};Promise.all(Object.keys(M).map(k=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(Uint8Array.from(atob(M[k]),c=>c.charCodeAt(0)).buffer,'',g=>{G[k]=g;ok()},no)))).then(()=>main(G)).catch(e=>{console.log('ERR',e&&e.message||e);const b=document.getElementById('box');b.hidden=false;b.textContent='تعذر تحميل الموديلات، أعد فتح اللعبة'});
+</script></body></html>
